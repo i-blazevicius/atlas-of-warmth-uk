@@ -105,6 +105,14 @@ Built by `python3 tools/build_community_data.py` from the three data packs (unzi
 - **In Compare two measures**, choosing Communities or Community Spaces for an axis shows that category's own settings (source, years, show, groups and types) directly under the axis box. They are the very same elements as under the category, moved there while the comparison is on and moved back otherwise, so the two places always agree. (Because there is one set of settings per category, the two axes cannot both use the same category with different settings.)
 - Both are "dynamic" datasets (`js/community.js`): a change of ticks rewrites one number per area, new class edges and colours, then the page repaints; they work in the comparison, in legend highlighting and in the PDF like any other measure. In a comparison, a measure that is not good or bad (a share, a change) has thirds from lowest to highest, and the legend says so.
 
+## Mortgage possession (England and Wales)
+
+Council-level counts of mortgage possession **claims** and **repossessions by county court bailiffs**, per 100,000 households, for 2011, 2021 and the year to September 2026. Source: Ministry of Justice quarterly possession statistics, local authority CSV (Open Government Licence v3.0). Scotland and Northern Ireland are grey (not covered by these courts).
+
+- `tools/build_possessions.py` reads `source/possessions/LA_CSV.csv` (gitignored) and writes `data/possessions.csv`. Old councils are merged into today's (e.g. Taunton Deane and West Somerset into Somerset); cases the courts could not place (about 2%) are left out; the Isles of Scilly have no figures.
+- Rates use 2021 Census households for all three periods, so 2011 rates are slightly understated. 2021 is exceptionally low (pandemic restrictions), so it looks pale on the shared colour scale. Small councils are noisy. The 2026 figure is provisional.
+- For comparing with small-area measures, each council figure is shared by its small areas (`shareRows` in `js/config.js`, using `data/area-council.csv`); these appear as "(council figure, shared by its areas)" options.
+
 ## Explaining the data (the ⓘ button by the legend)
 
 How a measure was made and how to read it (`measure.note`, or the dataset's `note`, as the legend model gives it) is not written under the legend or under the controls, where it took up room on small screens. Instead a boxed **ⓘ** (the same plain letter as the credits button) sits at the bottom right of the legend for every measure that has such a text; it opens a panel to the right of the legend ("About this data"; above the legend on screens narrower than 760 px). Click the button again, the × or press Esc to close. The panel stays open while settings change and shows the new text; it goes with the legend when that is folded. The PDF's legend still carries the note. Code: `renderAbout` in `js/app.js`, markup in `index.html`, `.info-btn` and `.info-panel` in `css/style.css`.
