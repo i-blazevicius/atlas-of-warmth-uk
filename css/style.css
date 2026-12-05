@@ -263,6 +263,7 @@ input[type="range"]::-moz-range-thumb { width: 5px; height: 18px; background: va
 .dyn-tabs button { font: inherit; font-size: 12px; padding: 2px 7px; border: 1px solid var(--panel-line); border-radius: 0; background: var(--panel-bg); color: var(--ink); cursor: pointer; }
 .dyn-tabs button[aria-selected="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 .dyn-tabs button:disabled { cursor: default; }
+.dyn-kinds { margin-top: 4px; }
 .dyn-row { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
 .dyn-row span { flex: none; min-width: 3em; color: var(--ink-dim); }
 .dyn-row select { flex: 1; min-width: 0; font: inherit; font-size: 12px; padding: 2px; border: 1px solid var(--panel-line); border-radius: 0; background-color: var(--panel-bg); color: var(--ink); }

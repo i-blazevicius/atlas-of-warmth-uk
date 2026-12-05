@@ -204,20 +204,6 @@ async function loadDataset(cfg) {
     if (!state.rows.has(code)) state.rows.set(code, []);
     state.rows.get(code).push({ dataset: ds, row: r });
   }
-  // A council-level dataset that can be shown over small areas in a comparison: each small area gets a copy of its council's row.
-  if (cfg.shareRows) {
-    try {
-      const pairs = (await loadCSV(cfg.shareRows.file, `${cfg.label}: areas and councils`)).rows;
-      for (const { code, council } of pairs) {
-        const c = String(code ?? '').trim(), base = ds.byCode.get(String(council ?? '').trim());
-        if (!base || ds.byCode.has(c) || !cfg.shareRows.areas.includes(areaSetOf(c)?.id)) continue;
-        const r = { ...base, [col.key]: c };
-        ds.byCode.set(c, r);
-        if (!state.rows.has(c)) state.rows.set(c, []);
-        state.rows.get(c).push({ dataset: ds, row: r });
-      }
-    } catch (e) { problem(`${cfg.label}: the council figures could not be shared with small areas (${e.message})`); }
-  }
   if (cfg.parentRanks) {
     try {
       const p = await loadCSV(cfg.parentRanks.file, `${cfg.label}: ${cfg.parentRanks.label} ranks`);
@@ -863,9 +849,7 @@ function openArea(code) {
       if (rate && has) {
         const [a, b] = (m.counts ?? []).map((c) => Number(g(`c:${c}`)));
         const u = m.unit ?? classesOf(ds, m).unit ?? '', dp = u === '%' ? 1 : m.decimals ?? 0;
-        tip = m.perUnit
-          ? `${v.toFixed(dp)} ${m.perUnit}${Number.isFinite(a) && Number.isFinite(b) ? `: ${fmt(a)} ${m.countWords?.[0] ?? ''} in ${fmt(b)} ${m.countWords?.[1] ?? ''}` : ''}`
-          : m.counts?.[0] === 'epc count'
+        tip = m.counts?.[0] === 'epc count'
           ? `${v.toFixed(dp)}${u}${Number.isFinite(a) ? ` (from ${fmt(a)} certificates${Number.isFinite(b) && b ? `, ${Math.round(a / b * 100)}% of homes have one` : ''})` : ''}`
           : `${v.toFixed(dp)}${u}${Number.isFinite(a) && Number.isFinite(b) && b ? ` of households: ${fmt(a)} of ${fmt(b)}` : ''}`;
       }
@@ -1097,7 +1081,8 @@ async function start() {
   }
   for (const cfg of CONFIG.datasets) {
     const ds = cfg.type === 'spaces' ? await Community.createSpaces(cfg, community)
-      : cfg.type === 'communities' ? await Community.createCommunities(cfg, community) : await loadDataset(cfg);
+      : cfg.type === 'communities' ? await Community.createCommunities(cfg, community)
+      : cfg.type === 'possession' ? await Community.createPossession(cfg, community) : await loadDataset(cfg);
     if (!ds) continue;                         // a dataset that failed to load has said so in the problems list
     state.datasets.push(ds);
     applyData(ds);

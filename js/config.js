@@ -273,39 +273,19 @@ export default {
         { id: 'engaged', label: 'Active and engaged community', rank: null, names: { E: 'Active and engaged community', W: 'Active and engaged community', S: 'Active and engaged community', N: 'Active and engaged community' } },
       ],
     },
-    // Mortgage possession actions per council (England and Wales), for three periods; tools/build_possessions.py.
-    // `shareRows` also gives every small area of those kinds (from the file's code → council pairs) its council's figure (the compareOnly twins below), for "Compare two measures".
-    (() => {
-      const ORANGES = ['#fff5eb', '#fee6ce', '#fdd0a2', '#fdae6b', '#fd8d3c', '#f16913', '#d94801', '#8c2d04'];
-      const PERIODS = [['2011', '2011', '2011'], ['2021', '2021', '2021'], ['2026', 'year to September 2026', 'Year to September 2026']];
-      const KINDS = [
-        { k: 'claims', label: 'Claims', what: 'Mortgage possession claims', breaks: [25, 50, 75, 100, 150, 250, 400], tip: 'claims' },
-        { k: 'repossessions', label: 'Repossessions by bailiffs', what: 'Mortgage repossessions by county court bailiffs', breaks: [1, 3, 8, 20, 50, 100, 200], tip: 'repossessions' },
-      ];
-      const measures = [], twins = [];
-      for (const kind of KINDS) for (const [p, ptext, ptitle] of PERIODS) {
-        const common = { kind: 'rate', value: `${kind.k} ${p}`, rank: null, counts: [`${kind.k} count ${p}`, 'households'], perUnit: 'per 100,000 households', countWords: [kind.tip, 'households'],
-          classes: { breaks: kind.breaks, colours: ORANGES, unit: '' }, noDataLabel: 'No data (England and Wales only)',
-          legendTitle: [`${kind.what} per 100,000 households`, ptitle, 'Mortgage possession · local authorities'] };
-        measures.push({ id: `${kind.k}${p}`, label: `${kind.label}, ${ptext}`, areas: ['lad'], names: { E: `${kind.what} per 100,000 households, ${ptext}`, W: `${kind.what} per 100,000 households, ${ptext}` }, ...common });
-        twins.push({ ...common, id: `${kind.k}${p}s`, label: `${kind.label}, ${ptext} (council figure, shared by its areas)`, listLabel: `${kind.label}, ${ptext} (council figure, shared by its areas)`, areas: ['lsoa'], compareOnly: true, names: { E: `${kind.what} per 100,000 households`, W: `${kind.what} per 100,000 households` },
-          legendTitle: [`${kind.what} per 100,000 households`, ptitle, 'Mortgage possession · local authorities, shared by their areas'] });
-      }
-      return {
-        id: 'possession', label: 'Mortgage possession',
-        file: 'data/possessions.csv',
-        key: 'code', name: 'name', nation: 'nation',
-        opacity: 0.8,
-        shareRows: { file: 'data/area-council.csv', areas: ['lsoa'] },
-        note: 'Mortgage possession claims are cases where a mortgage lender asks a county court to repossess a home; repossessions are those carried out by court bailiffs. Both are counted per 100,000 households (households from the 2021 Census, for all three periods). Court action is a sign of pressure on a neighbourhood, not a count of lost homes: most claims do not end in a repossession, and homes given up or sold without a bailiff are not counted. The same class edges are used in all three years, so the colours can be compared between years. 2021 is exceptionally low because the courts’ possession work was restricted in the pandemic. Councils with few households have few cases, so their rates jump about: the click panel shows the counts. Councils merged since 2011 (such as Cumbria, North Yorkshire and Somerset) are added up into today’s councils. Cases the courts could not place in a council (about 2% of claims) are left out, and the Isles of Scilly have no figures. The year to September 2026 is October 2025 to September 2026 and its latest quarter is provisional. Scotland and Northern Ireland have separate courts and are not covered.',
-        sources: {
-          E: 'Mortgage and landlord possession statistics, July to September 2026, local authority CSV (Ministry of Justice): county courts of England and Wales.',
-          W: 'Mortgage and landlord possession statistics, July to September 2026, local authority CSV (Ministry of Justice): county courts of England and Wales.',
-        },
-        licence: 'Open Government Licence v3.0.',
-        measures: [...measures, ...twins],
-      };
-    })(),
+    // Mortgage possession actions per council (England and Wales), for three periods; tools/build_possessions.py. Built like Community Spaces (js/community.js).
+    {
+      id: 'possession', type: 'possession', label: 'Mortgage possession',
+      file: 'data/possessions.csv', areaCouncils: 'data/area-council.csv',
+      opacity: 0.8,
+      periods: [{ id: '2011', label: '2011', title: '2011' }, { id: '2021', label: '2021', title: '2021' }, { id: '2026', label: 'Year to September 2026', title: 'Year to September 2026' }],
+      kinds: [
+        { id: 'claims', label: 'Claims', what: 'Mortgage possession claims', count: 'claims' },
+        { id: 'repossessions', label: 'Repossessions by bailiffs', what: 'Mortgage repossessions by county court bailiffs', count: 'repossessions' },
+      ],
+      note: 'Mortgage possession claims are cases where a mortgage lender asks a county court to repossess a home; repossessions are those carried out by court bailiffs. Both are counted per 100,000 households (households from the 2021 Census, for all three periods). Court action is a sign of pressure on a neighbourhood, not a count of lost homes: most claims do not end in a repossession, and homes given up or sold without a bailiff are not counted. The colour classes are worked out afresh for each year and each measure so that every colour is used, so compare colours within one map, and read the numbers (in the click panel) to compare years. 2021 is exceptionally low because the courts’ possession work was restricted in the pandemic. Councils with few households have few cases, so their rates jump about: the click panel shows the counts. Councils merged since 2011 (such as Cumbria, North Yorkshire and Somerset) are added up into today’s councils. Cases the courts could not place in a council (about 2% of claims) are left out, and the Isles of Scilly have no figures. The year to September 2026 is October 2025 to September 2026 and its latest quarter is provisional. Scotland and Northern Ireland have separate courts and are not covered.',
+      sourceLine: 'Mortgage and landlord possession statistics, July to September 2026, local authority CSV (Ministry of Justice): county courts of England and Wales. Open Government Licence v3.0.',
+    },
   ],
 
   // Credits for the boundaries, shown with the base map's in the map's attribution (bottom right).

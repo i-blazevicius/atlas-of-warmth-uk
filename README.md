@@ -111,7 +111,7 @@ Council-level counts of mortgage possession **claims** and **repossessions by co
 
 - `tools/build_possessions.py` reads `source/possessions/LA_CSV.csv` (gitignored) and writes `data/possessions.csv`. Old councils are merged into today's (e.g. Taunton Deane and West Somerset into Somerset); cases the courts could not place (about 2%) are left out; the Isles of Scilly have no figures.
 - Rates use 2021 Census households for all three periods, so 2011 rates are slightly understated. 2021 is exceptionally low (pandemic restrictions), so it looks pale on the shared colour scale. Small councils are noisy. The 2026 figure is provisional.
-- For comparing with small-area measures, each council figure is shared by its small areas (`shareRows` in `js/config.js`, using `data/area-council.csv`); these appear as "(council figure, shared by its areas)" options.
+- It is built like Community Spaces (`createPossession` in `js/community.js`): a Year box and a Claims / Repossessions choice, shown in comparisons as "Custom selection". Class edges are worked out afresh for each year and kind (`js/classes.js`, at most 8 classes) so every colour is used; read numbers in the click panel to compare years. For comparing with small-area measures, each council figure is shared by its small areas (`data/area-council.csv`), listed as "Custom selection (council figure, shared by its areas)".
 
 ## Explaining the data (the ⓘ button by the legend)
 

@@ -4,7 +4,7 @@
 //  to repaint (ctx.refresh). Everything else (comparison, highlighting, PDF) treats the result as any other rate measure.
 // ─────────────────────────────────────────────────────────────
 
-const { fineClasses } = await import(`./classes.js${new URL(import.meta.url).search}`);   // same cache-busting as the page's own modules
+const { fineClasses, ramp } = await import(`./classes.js${new URL(import.meta.url).search}`);   // same cache-busting as the page's own modules
 
 // ── Colours and class edges ────────────────────────────────
 const SEQUENTIAL = ['#edf8fb', '#bfd3e6', '#9ebcda', '#8c96c6', '#8856a7', '#810f7c'];
@@ -524,5 +524,94 @@ export async function createCommunities(cfg, ctx) {
     } catch (e) { box.innerHTML = '<p class="panel-note">The census figures could not be loaded.</p>'; }
   };
   void NATIONS;
+  return ds;
+}
+
+// ═══ Mortgage possession (council figures; year and kind chosen from a box) ═══
+const ORANGES = ['#fff5eb', '#fee6ce', '#fdd0a2', '#fdae6b', '#fd8d3c', '#f16913', '#d94801', '#8c2d04'];
+export async function createPossession(cfg, ctx) {
+  const { esc, fmt, loadCSV, problem, state } = ctx;
+  let rows, areaRows = [];
+  try { ({ rows } = await loadCSV(cfg.file, cfg.label)); } catch (e) { problem(`${cfg.label} could not be loaded (${e.message}).`); return null; }
+  try { if (cfg.areaCouncils) areaRows = (await loadCSV(cfg.areaCouncils, `${cfg.label}: areas and councils`)).rows; }
+  catch (e) { problem(`${cfg.label}: areas could not be matched to councils (${e.message}); it cannot be compared with small-area measures.`); }
+  const SMALL = ['lsoa', 'dz', 'soa'];
+  const measure = { id: 'value', listLabel: 'Custom selection', label: cfg.label, kind: 'rate', neutral: true, value: 'value', rank: null, areas: ['lad'], classes: makeClasses([], false), noDataLabel: 'No data (England and Wales only)' };
+  const inherited = { id: 'inh', listLabel: 'Custom selection (council figure, shared by its areas)', label: cfg.label, kind: 'rate', neutral: true, compareOnly: true, value: 'value inh', rank: null, areas: SMALL, classes: measure.classes, noDataLabel: measure.noDataLabel };
+  const ds = dynamicDataset(cfg, measure);
+  ds.measures = areaRows.length ? [measure, inherited] : [measure];
+  ds.col['v:inh'] = 'value inh';
+  for (const r of rows) {
+    const code = String(r.code).trim(), row = { ...r, code, nation: NATION_OF(code), pname: '', value: '', 'value inh': '' };
+    ds.byCode.set(code, row);
+    (state.rows.get(code) ?? state.rows.set(code, []).get(code)).push({ dataset: ds, row });
+  }
+  for (const r of areaRows) {
+    const code = String(r.code).trim(), council = String(r.council).trim();
+    if (!ds.byCode.has(council) || ds.byCode.has(code)) continue;
+    const row = { code, name: '', nation: NATION_OF(code), pname: '', value: '', 'value inh': '', council };
+    ds.byCode.set(code, row);
+    (state.rows.get(code) ?? state.rows.set(code, []).get(code)).push({ dataset: ds, row });
+  }
+
+  const st = { period: cfg.periods.at(-1), kind: cfg.kinds[0] };
+  const num = (v) => (v === '' || v == null ? null : Number(v));
+  function compute() {
+    const col = `${st.kind.id} ${st.period.id}`, vals = [];
+    for (const row of ds.byCode.values()) {
+      if (row.council) continue;
+      const v = num(row[col]);
+      row.value = v == null ? '' : v;
+      if (v != null) vals.push(v);
+    }
+    for (const row of ds.byCode.values()) if (row.council) row['value inh'] = ds.byCode.get(row.council)?.value ?? '';
+    // Edges follow this year's and this kind's own spread (every colour holds a fair share of councils), so the colours are read within one map.
+    const cl = fineClasses(vals, false, '', { max: 8 });
+    cl.colours = ramp(ORANGES, cl.breaks.length + 1);
+    measure.classes = cl;
+    const title = [`${st.kind.what} per 100,000 households`, st.period.title, 'Mortgage possession · local authorities'];
+    measure.label = `${st.kind.what} per 100,000 households, ${st.period.label.toLowerCase()}`;
+    measure.legendTitle = title;
+    measure.note = cfg.note;
+    ds.empty = !vals.length;
+    Object.assign(inherited, { classes: cl, label: `${measure.label} (council figure, shared by its areas)`, legendTitle: [title[0], title[1], 'Mortgage possession · local authorities, shared by their areas'], note: cfg.note });
+  }
+
+  // ── Controls: a year box, then the kind ──
+  const refreshNow = () => { compute(); ctx.refresh(ds); };
+  const controls = el('div', { className: 'measures dyn-body' });
+  const yearSel = el('select');
+  yearSel.append(...cfg.periods.map((p) => option(p.id, p.label)));
+  yearSel.value = st.period.id;
+  yearSel.addEventListener('change', () => { st.period = cfg.periods.find((p) => p.id === yearSel.value); refreshNow(); });
+  const kindBox = el('div', { className: 'dyn-kinds', role: 'radiogroup' });
+  for (const k of cfg.kinds) {
+    const input = el('input', { type: 'radio', name: 'possession-kind', value: k.id, checked: k === st.kind });
+    input.addEventListener('change', () => { if (input.checked) { st.kind = k; refreshNow(); } });
+    kindBox.append(el('label', {}, input, el('span', { textContent: k.label })));
+  }
+  controls.append(fieldRow('Year', yearSel), kindBox);
+  ds.controls = controls;
+  ds.syncControls = () => {};
+  ds.onActivate = () => { compute(); ctx.refresh(ds); };
+  compute();
+
+  // ── Click panel ──
+  ds.panelBody = (area) => {
+    const code = ds.byCode.get(area)?.council ?? area, row = ds.byCode.get(code);
+    const cl = measure.classes, v = num(row?.value);
+    let h = `<p class="panel-sub">${esc(st.kind.what)} · ${esc(st.period.title)}</p>`;
+    if (code !== area) h += `<p class="panel-note">Figures for the whole council, ${esc(row?.name ?? '')}.</p>`;
+    if (!row || v == null) return h + `<p class="panel-note">No figures for this council (England and Wales only; the Isles of Scilly have none).</p>`;
+    const colour = cl.colours[classOf(cl, v)];
+    h += `<div class="panel-measure current"><span class="block wide wider" style="background:${esc(colour)};color:${ctx.textOn(colour)}">${esc(v.toLocaleString('en-GB', { maximumFractionDigits: 0 }))}</span><span class="name">${esc(st.kind.what)} per 100,000 households</span></div>`;
+    h += `<table class="split"><thead><tr><th></th>${cfg.periods.map((p) => `<th>${esc(p.label)}</th>`).join('')}</tr></thead><tbody>`;
+    for (const k of cfg.kinds) {
+      h += `<tr class="${k === st.kind ? 'total' : ''}"><th>${esc(k.label)}</th>${cfg.periods.map((p) => { const r = num(row[`${k.id} ${p.id}`]), c = num(row[`${k.id} count ${p.id}`]); return `<td>${r == null ? '–' : `${r.toLocaleString('en-GB', { maximumFractionDigits: 0 })}<br><small>${fmt(c)} cases</small>`}</td>`; }).join('')}</tr>`;
+    }
+    h += `</tbody></table><p class="panel-note">Per 100,000 households (${fmt(num(row.households))} in this council, 2021 Census). Small councils have few cases, so their rates jump about.</p>`;
+    h += `<p class="panel-note">${esc(cfg.sourceLine ?? '')}</p>`;
+    return h;
+  };
   return ds;
 }
