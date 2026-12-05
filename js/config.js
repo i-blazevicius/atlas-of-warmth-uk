@@ -275,21 +275,49 @@ export default {
     },
     // Mortgage possession actions per council (England and Wales), for three periods; tools/build_possessions.py. Built like Community Spaces (js/community.js).
     {
-      id: 'possession', type: 'possession', label: 'Mortgage possession',
+      id: 'possession', type: 'council', label: 'Mortgage possession',
       file: 'data/possessions.csv', areaCouncils: 'data/area-council.csv',
       opacity: 0.8,
       periods: [{ id: '2011', label: '2011', title: '2011' }, { id: '2021', label: '2021', title: '2021' }, { id: '2026', label: 'Year to September 2026', title: 'Year to September 2026' }],
       kinds: [
-        { id: 'claims', label: 'Claims', what: 'Mortgage possession claims', count: 'claims' },
-        { id: 'repossessions', label: 'Repossessions by bailiffs', what: 'Mortgage repossessions by county court bailiffs', count: 'repossessions' },
+        { id: 'claims', label: 'Claims', what: 'Mortgage possession claims', per: 'per 100,000 households', unitWord: 'claims', noData: 'No data (England and Wales only)' },
+        { id: 'repossessions', label: 'Repossessions by bailiffs', what: 'Mortgage repossessions by county court bailiffs', per: 'per 100,000 households', unitWord: 'repossessions', noData: 'No data (England and Wales only)' },
       ],
       note: 'Mortgage possession claims are cases where a mortgage lender asks a county court to repossess a home; repossessions are those carried out by court bailiffs. Both are counted per 100,000 households (households from the 2021 Census, for all three periods). Court action is a sign of pressure on a neighbourhood, not a count of lost homes: most claims do not end in a repossession, and homes given up or sold without a bailiff are not counted. The colour classes are worked out afresh for each year and each measure so that every colour is used, so compare colours within one map, and read the numbers (in the click panel) to compare years. 2021 is exceptionally low because the courts’ possession work was restricted in the pandemic. Councils with few households have few cases, so their rates jump about: the click panel shows the counts. Councils merged since 2011 (such as Cumbria, North Yorkshire and Somerset) are added up into today’s councils. Cases the courts could not place in a council (about 2% of claims) are left out, and the Isles of Scilly have no figures. The year to September 2026 is October 2025 to September 2026 and its latest quarter is provisional. Scotland and Northern Ireland have separate courts and are not covered.',
       sourceLine: 'Mortgage and landlord possession statistics, July to September 2026, local authority CSV (Ministry of Justice): county courts of England and Wales. Open Government Licence v3.0.',
     },
+    // Empty homes and vacant or derelict sites per council; tools/build_empty.py. The sites themselves are the "Vacant and derelict sites" layer (js/sites.js).
+    {
+      id: 'empty', type: 'council', label: 'Empty and derelict',
+      file: 'data/empty-derelict.csv', areaCouncils: 'data/area-council.csv',
+      opacity: 0.8,
+      periods: [{ id: '2013', label: '2013' }, { id: '2014', label: '2014' }, { id: '2015', label: '2015' }, { id: '2016', label: '2016' }, { id: '2017', label: '2017' }, { id: '2018', label: '2018' }, { id: '2019', label: '2019' }, { id: '2020', label: '2020' }, { id: '2021', label: '2021' }, { id: '2022', label: '2022' }, { id: '2023', label: '2023' }, { id: '2024', label: '2024' }, { id: '2025', label: '2025' }],
+      kinds: [
+        { id: 'lte', label: 'Long-term empty homes (6+ months)', what: 'Long-term empty homes', per: 'per 1,000 households', unitWord: 'empty homes', noData: 'No data (England and Scotland only)',
+          note: 'Homes empty for six months or more, counted for Council Tax in England (October) and Scotland (September). Scottish councils at zero are shown as having no figure, because early zeros are returns that could not tell empty homes from second homes. Changes in the figures are partly changes in how councils record and check them.' },
+        { id: 'wce', label: 'Empty and unfurnished, exempt (Wales)', what: 'Empty and unfurnished homes exempt from Council Tax', per: 'per 1,000 households', unitWord: 'homes', noData: 'No data (Wales only)',
+          note: 'Wales is shown by a different measure: the homes exempt from Council Tax as empty and unfurnished (class C). This is a short-term exemption, so it is not the same as long-term empty homes in England and Scotland and the two should not be compared.' },
+        { id: 'sites', label: 'Vacant and derelict sites', what: 'Vacant and derelict sites', per: 'per 10,000 households', unitWord: 'sites', area: 'sites ha', noData: 'No data (England and Scotland only)',
+          periods: [{ id: '', label: 'Latest registers', title: 'Scotland 2025, England 2024 and 2025' }],
+          note: 'The number of sites on the registers: Scotland’s Vacant and Derelict Land Register (2025) and the brownfield land registers published by English councils (previously developed land that the council considers suitable for housing, so not all of it is empty or derelict). Councils that have not published a register show no data. The two registers are kept differently, so Scottish and English figures are not strictly comparable. Wales and Northern Ireland have no equivalent.' },
+      ],
+      note: 'Counted per 1,000 households (per 10,000 for sites), using households from the 2021 Census for every year. The colour classes are worked out afresh for each choice so that every colour is used, so compare colours within one map and read the numbers (in the click panel) to compare years. Councils merged since 2013 (such as Cumbria, North Yorkshire and Somerset) are added up into today’s councils. Northern Ireland is not covered. The places of the sites can be switched on as a layer at the bottom of the left panel.',
+      sourceLine: 'Empty homes: MHCLG Live Table 615 (England), Scottish Government empty properties and second homes statistics, StatsWales dwellings exempt from Council Tax. Sites: Scottish Vacant and Derelict Land Register, MHCLG/planning.data.gov.uk brownfield land registers. Open Government Licence v3.0.',
+    },
   ],
 
+  // Vacant and derelict sites, drawn as clustered dots like the Atlas of Warmth (js/sites.js, tools/build_empty.py).
+  sites: {
+    label: 'Vacant and derelict sites',
+    points: 'data/sites-points.geojson', outlines: 'data/sites-outlines.geojson',
+    clusterRadius: 20, clusterMaxZoom: 12,   // how close (pixels) dots must be to merge; above this zoom they never merge
+    outlineZoom: 13,                         // from here the sites that have an outline (Scotland) show it instead of a dot
+    maxZoom: 16, radius: 6, dot: '#f4e9dc', line: '#0d0c0b',
+    hint: 'Each dot is a site on the Scottish Vacant and Derelict Land Register or an English council’s brownfield land register. Numbers are groups of sites: click one to zoom in. Zoomed right in, Scottish sites show their outline. Click a dot for details. England’s registers list previously developed land that councils consider suitable for housing, so some sites are in use or have permission. Wales and Northern Ireland have no equivalent register.',
+  },
+
   // Credits for the boundaries, shown with the base map's in the map's attribution (bottom right).
-  attribution: 'Boundaries: Office for National Statistics, Scottish Government, NISRA; Open Government Licence v3.0. Fuel poverty: DESNZ, Scottish Government; energy performance: MHCLG, Scottish Government, NISRA; Open Government Licence v3.0. Community spaces: © OpenStreetMap contributors (ODbL); Charity Commission for England and Wales, OSCR and CCNI registers; UK Business Counts (ONS, via Nomis). Census: ONS, NRS, NISRA. Community Needs Index: OCSI. Mortgage possession: Ministry of Justice (Open Government Licence v3.0). Contains OS data © Crown copyright and database right 2026.',
+  attribution: 'Boundaries: Office for National Statistics, Scottish Government, NISRA; Open Government Licence v3.0. Fuel poverty: DESNZ, Scottish Government; energy performance: MHCLG, Scottish Government, NISRA; Open Government Licence v3.0. Community spaces: © OpenStreetMap contributors (ODbL); Charity Commission for England and Wales, OSCR and CCNI registers; UK Business Counts (ONS, via Nomis). Census: ONS, NRS, NISRA. Community Needs Index: OCSI. Mortgage possession: Ministry of Justice. Empty homes and sites: MHCLG, Scottish Government, Welsh Government. Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026.',
 
   // Starting view: the whole UK. [longitude, latitude], zoom.
   view: {

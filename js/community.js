@@ -527,16 +527,33 @@ export async function createCommunities(cfg, ctx) {
   return ds;
 }
 
-// ═══ Mortgage possession (council figures; year and kind chosen from a box) ═══
+// ═══ Council layers with a year box and a choice of kind (Mortgage possession; Empty and derelict) ═══
+// cfg.kinds: [{ id, label, what, per ('per 100,000 households'), perN (the rate's base), noData, periods? }]; a kind's columns are
+// `<kind> <period>` (rate) and `<kind> count <period>`; a kind with one period with an empty id uses the plain `<kind>` columns.
 const ORANGES = ['#fff5eb', '#fee6ce', '#fdd0a2', '#fdae6b', '#fd8d3c', '#f16913', '#d94801', '#8c2d04'];
-export async function createPossession(cfg, ctx) {
+// Classes for a short list of values (fineClasses wants about thirty areas per class): edges at the quantiles, rounded to two figures.
+function fewClasses(values) {
+  const v = values.filter(Number.isFinite).sort((a, b) => a - b), n = v.length;
+  if (!n) return { breaks: [], colours: [], labels: [''], unit: '', empty: true };
+  const k = Math.max(2, Math.min(6, Math.floor(n / 4))), breaks = [];
+  for (let i = 1; i < k; i++) {
+    const e = Number(quantile(v, i / k).toPrecision(2));
+    if (e > v[0] && e <= v.at(-1) && (!breaks.length || e > breaks.at(-1))) breaks.push(e);
+  }
+  const t = (x) => String(Number(x.toFixed(2)));
+  const labels = breaks.length ? [`below ${t(breaks[0])}`] : ['any'];
+  for (let i = 1; i < breaks.length; i++) labels.push(`${t(breaks[i - 1])} to ${t(breaks[i])}`);
+  if (breaks.length) labels.push(`${t(breaks.at(-1))} or more`);
+  return { breaks, colours: [], labels, unit: '' };
+}
+export async function createCouncilLayer(cfg, ctx) {
   const { esc, fmt, loadCSV, problem, state } = ctx;
   let rows, areaRows = [];
   try { ({ rows } = await loadCSV(cfg.file, cfg.label)); } catch (e) { problem(`${cfg.label} could not be loaded (${e.message}).`); return null; }
   try { if (cfg.areaCouncils) areaRows = (await loadCSV(cfg.areaCouncils, `${cfg.label}: areas and councils`)).rows; }
   catch (e) { problem(`${cfg.label}: areas could not be matched to councils (${e.message}); it cannot be compared with small-area measures.`); }
   const SMALL = ['lsoa', 'dz', 'soa'];
-  const measure = { id: 'value', listLabel: 'Custom selection', label: cfg.label, kind: 'rate', neutral: true, value: 'value', rank: null, areas: ['lad'], classes: makeClasses([], false), noDataLabel: 'No data (England and Wales only)' };
+  const measure = { id: 'value', listLabel: 'Custom selection', label: cfg.label, kind: 'rate', neutral: true, value: 'value', rank: null, areas: ['lad'], classes: makeClasses([], false), noDataLabel: 'No data' };
   const inherited = { id: 'inh', listLabel: 'Custom selection (council figure, shared by its areas)', label: cfg.label, kind: 'rate', neutral: true, compareOnly: true, value: 'value inh', rank: null, areas: SMALL, classes: measure.classes, noDataLabel: measure.noDataLabel };
   const ds = dynamicDataset(cfg, measure);
   ds.measures = areaRows.length ? [measure, inherited] : [measure];
@@ -554,64 +571,81 @@ export async function createPossession(cfg, ctx) {
     (state.rows.get(code) ?? state.rows.set(code, []).get(code)).push({ dataset: ds, row });
   }
 
-  const st = { period: cfg.periods.at(-1), kind: cfg.kinds[0] };
+  const periodsOf = (k) => k.periods ?? cfg.periods;
+  const col = (k, p) => (p.id ? `${k.id} ${p.id}` : k.id), countCol = (k, p) => (p.id ? `${k.id} count ${p.id}` : `${k.id} count`);
+  const st = { kind: cfg.kinds[0], period: periodsOf(cfg.kinds[0]).at(-1) };
   const num = (v) => (v === '' || v == null ? null : Number(v));
+  const where = (k) => (k.title ? `${k.title} · ` : '');
   function compute() {
-    const col = `${st.kind.id} ${st.period.id}`, vals = [];
+    const c = col(st.kind, st.period), vals = [];
     for (const row of ds.byCode.values()) {
       if (row.council) continue;
-      const v = num(row[col]);
+      const v = num(row[c]);
       row.value = v == null ? '' : v;
       if (v != null) vals.push(v);
     }
     for (const row of ds.byCode.values()) if (row.council) row['value inh'] = ds.byCode.get(row.council)?.value ?? '';
     // Edges follow this year's and this kind's own spread (every colour holds a fair share of councils), so the colours are read within one map.
-    const cl = fineClasses(vals, false, '', { max: 8 });
+    const cl = vals.length >= 60 ? fineClasses(vals, false, '', { max: 8 }) : fewClasses(vals);        // Wales alone has only 22 councils
     cl.colours = ramp(ORANGES, cl.breaks.length + 1);
     measure.classes = cl;
-    const title = [`${st.kind.what} per 100,000 households`, st.period.title, 'Mortgage possession · local authorities'];
-    measure.label = `${st.kind.what} per 100,000 households, ${st.period.label.toLowerCase()}`;
+    const per = st.kind.per ?? '', sub = st.period.title ?? st.period.label;
+    const title = [`${st.kind.what}${per ? ` ${per}` : ''}`, sub, `${cfg.label} · local authorities`].filter(Boolean);
+    measure.label = `${st.kind.what}${per ? ` ${per}` : ''}, ${st.period.label.toLowerCase()}`;
     measure.legendTitle = title;
-    measure.note = cfg.note;
+    measure.noDataLabel = st.kind.noData ?? 'No data';
+    measure.note = [st.kind.note, cfg.note].filter(Boolean).join(' ');
     ds.empty = !vals.length;
-    Object.assign(inherited, { classes: cl, label: `${measure.label} (council figure, shared by its areas)`, legendTitle: [title[0], title[1], 'Mortgage possession · local authorities, shared by their areas'], note: cfg.note });
+    Object.assign(inherited, { classes: cl, label: `${measure.label} (council figure, shared by its areas)`, legendTitle: [title[0], title[1], `${cfg.label} · local authorities, shared by their areas`], noDataLabel: measure.noDataLabel, note: measure.note });
   }
 
   // ── Controls: a year box, then the kind ──
   const refreshNow = () => { compute(); ctx.refresh(ds); };
   const controls = el('div', { className: 'measures dyn-body' });
   const yearSel = el('select');
-  yearSel.append(...cfg.periods.map((p) => option(p.id, p.label)));
-  yearSel.value = st.period.id;
-  yearSel.addEventListener('change', () => { st.period = cfg.periods.find((p) => p.id === yearSel.value); refreshNow(); });
+  const fillYears = () => {
+    const ps = periodsOf(st.kind);
+    yearSel.replaceChildren(...ps.map((p) => option(p.id, p.label)));
+    if (!ps.includes(st.period)) st.period = ps.find((p) => p.id === st.period.id) ?? ps.at(-1);
+    yearSel.value = st.period.id;
+    yearSel.classList.toggle('fixed', ps.length < 2); yearSel.tabIndex = ps.length < 2 ? -1 : 0;
+  };
+  fillYears();
+  yearSel.addEventListener('change', () => { st.period = periodsOf(st.kind).find((p) => p.id === yearSel.value); refreshNow(); });
   const kindBox = el('div', { className: 'dyn-kinds', role: 'radiogroup' });
+  const yearRow = fieldRow('Year', yearSel);
   for (const k of cfg.kinds) {
-    const input = el('input', { type: 'radio', name: 'possession-kind', value: k.id, checked: k === st.kind });
-    input.addEventListener('change', () => { if (input.checked) { st.kind = k; refreshNow(); } });
+    const input = el('input', { type: 'radio', name: `${cfg.id}-kind`, value: k.id, checked: k === st.kind });
+    input.addEventListener('change', () => { if (input.checked) { st.kind = k; fillYears(); refreshNow(); } });
     kindBox.append(el('label', {}, input, el('span', { textContent: k.label })));
   }
-  controls.append(fieldRow('Year', yearSel), kindBox);
+  controls.append(yearRow, kindBox);
   ds.controls = controls;
   ds.syncControls = () => {};
   ds.onActivate = () => { compute(); ctx.refresh(ds); };
   compute();
 
   // ── Click panel ──
+  const fixed = (x, d = 0) => x.toLocaleString('en-GB', { maximumFractionDigits: d });
   ds.panelBody = (area) => {
     const code = ds.byCode.get(area)?.council ?? area, row = ds.byCode.get(code);
-    const cl = measure.classes, v = num(row?.value);
-    let h = `<p class="panel-sub">${esc(st.kind.what)} · ${esc(st.period.title)}</p>`;
+    const cl = measure.classes, v = num(row?.value), k0 = st.kind;
+    let h = `<p class="panel-sub">${esc(k0.what)} · ${esc(st.period.label)}</p>`;
     if (code !== area) h += `<p class="panel-note">Figures for the whole council, ${esc(row?.name ?? '')}.</p>`;
-    if (!row || v == null) return h + `<p class="panel-note">No figures for this council (England and Wales only; the Isles of Scilly have none).</p>`;
+    if (!row || v == null) return h + `<p class="panel-note">${esc(k0.noData ?? 'No figures for this council.')}</p>`;
     const colour = cl.colours[classOf(cl, v)];
-    h += `<div class="panel-measure current"><span class="block wide wider" style="background:${esc(colour)};color:${ctx.textOn(colour)}">${esc(v.toLocaleString('en-GB', { maximumFractionDigits: 0 }))}</span><span class="name">${esc(st.kind.what)} per 100,000 households</span></div>`;
-    h += `<table class="split"><thead><tr><th></th>${cfg.periods.map((p) => `<th>${esc(p.label)}</th>`).join('')}</tr></thead><tbody>`;
+    h += `<div class="panel-measure current"><span class="block wide wider" style="background:${esc(colour)};color:${ctx.textOn(colour)}">${esc(fixed(v, v < 10 ? 1 : 0))}</span><span class="name">${esc(k0.what)} ${esc(k0.per ?? '')}</span></div>`;
+    // every kind this council has a figure for, at the chosen year
+    h += `<table class="split"><thead><tr><th></th><th>${esc(st.period.label)}</th></tr></thead><tbody>`;
     for (const k of cfg.kinds) {
-      h += `<tr class="${k === st.kind ? 'total' : ''}"><th>${esc(k.label)}</th>${cfg.periods.map((p) => { const r = num(row[`${k.id} ${p.id}`]), c = num(row[`${k.id} count ${p.id}`]); return `<td>${r == null ? '–' : `${r.toLocaleString('en-GB', { maximumFractionDigits: 0 })}<br><small>${fmt(c)} cases</small>`}</td>`; }).join('')}</tr>`;
+      const p = periodsOf(k).find((x) => x.id === st.period.id) ?? periodsOf(k).at(-1);
+      const r = num(row[col(k, p)]), n = num(row[countCol(k, p)]), ha = k.area && p === periodsOf(k).at(-1) ? num(row[k.area]) : null;
+      h += `<tr class="${k === k0 ? 'total' : ''}"><th>${esc(k.label)}</th><td>${r == null ? '–' : `${fixed(r, r < 10 ? 1 : 0)} <small>${esc(k.per ?? '')}</small><br><small>${fmt(n)} ${esc(k.unitWord ?? 'cases')}${ha != null ? `, ${fixed(ha, 1)} hectares` : ''}</small>`}</td></tr>`;
     }
-    h += `</tbody></table><p class="panel-note">Per 100,000 households (${fmt(num(row.households))} in this council, 2021 Census). Small councils have few cases, so their rates jump about.</p>`;
+    h += `</tbody></table><p class="panel-note">Households in this council: ${fmt(num(row.households))} (2021 Census). Small councils have few cases, so their rates jump about.</p>`;
     h += `<p class="panel-note">${esc(cfg.sourceLine ?? '')}</p>`;
     return h;
   };
   return ds;
 }
+export const createPossession = createCouncilLayer;

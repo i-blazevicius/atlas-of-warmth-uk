@@ -113,6 +113,18 @@ Council-level counts of mortgage possession **claims** and **repossessions by co
 - Rates use 2021 Census households for all three periods, so 2011 rates are slightly understated. 2021 is exceptionally low (pandemic restrictions), so it looks pale on the shared colour scale. Small councils are noisy. The 2026 figure is provisional.
 - It is built like Community Spaces (`createPossession` in `js/community.js`): a Year box and a Claims / Repossessions choice, shown in comparisons as "Custom selection". Class edges are worked out afresh for each year and kind (`js/classes.js`, at most 8 classes) so every colour is used; read numbers in the click panel to compare years. For comparing with small-area measures, each council figure is shared by its small areas (`data/area-council.csv`), listed as "Custom selection (council figure, shared by its areas)".
 
+## Empty and derelict (councils) and the vacant and derelict sites layer
+
+**Council layer** ("Empty and derelict", built like Mortgage possession by `createCouncilLayer` in `js/community.js`): a Year box and a choice of kind.
+`tools/build_empty.py` reads `source/empty/` (gitignored) and writes `data/empty-derelict.csv`:
+
+- *Long-term empty homes (6+ months)*, per 1,000 households, 2013 to 2025: England from MHCLG Live Table 615 ("All long-term vacants"), Scotland from the Scottish Government's empty properties and second homes tables (a Scottish council at 0 is treated as no figure). Wales is grey.
+- *Empty and unfurnished, exempt (Wales)*: StatsWales dwellings exempt from Council Tax, class C. This is a short-term exemption, so it is a separate choice and not comparable with the long-term figures.
+- *Vacant and derelict sites*, per 10,000 households (latest registers): Scotland's Vacant and Derelict Land Register and England's brownfield land registers (points placed in councils with the May 2026 boundaries; councils without a register are grey).
+- Old councils are added up into today's (`tools/merged_councils.py`, shared with the possession build); rates use 2021 Census households.
+
+**Sites layer** ("Vacant and derelict sites", last row of the left panel, `js/sites.js`): one dot per site, merged into numbered bubbles like the Atlas of Warmth (same colours; the bubble code is copied from there), fetched only when first switched on from `data/sites-points.geojson` and `data/sites-outlines.geojson`. From zoom 13 the Scottish sites show their outline instead of a dot (`sites` in `js/config.js`). English sites are points only (the register has no outlines). A click opens a small card with what the register says.
+
 ## Explaining the data (the ⓘ button by the legend)
 
 How a measure was made and how to read it (`measure.note`, or the dataset's `note`, as the legend model gives it) is not written under the legend or under the controls, where it took up room on small screens. Instead a boxed **ⓘ** (the same plain letter as the credits button) sits at the bottom right of the legend for every measure that has such a text; it opens a panel to the right of the legend ("About this data"; above the legend on screens narrower than 760 px). Click the button again, the × or press Esc to close. The panel stays open while settings change and shows the new text; it goes with the legend when that is folded. The PDF's legend still carries the note. Code: `renderAbout` in `js/app.js`, markup in `index.html`, `.info-btn` and `.info-panel` in `css/style.css`.

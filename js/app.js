@@ -8,6 +8,8 @@ const Styles = await import(`./styles.js${q}`);
 const { scaleModel, thinLabels } = await import(`./scalebar.js${q}`);
 const { gridLayout } = await import(`./legendgrid.js${q}`);
 const Community = await import(`./community.js${q}`);
+const { createSites } = await import(`./sites.js${q}`);
+let sites = null;       // the vacant and derelict sites layer, once the map is ready
 await import(`./select.js${q}`);
 const core = createCore(CONFIG);
 const { state, esc, fail, problem, resolveColumns, loadCSV } = core;
@@ -608,6 +610,14 @@ function buildBaseControls() {
   }
   box.append(layerGroup({ label: 'Outlines', checked: state.outlinesOn, onMaster: (v) => { state.outlinesOn = v; applyOutlines(); }, body: rows }));
 }
+// Layers drawn over the data (below the datasets in the panel): the vacant and derelict sites.
+function buildOverlayControls() {
+  const cfg = CONFIG.sites, box = $('overlay-controls');
+  if (!cfg || !box) return;
+  sites = createSites(map, { maplibregl, esc, problem, cfg });
+  const hint = Object.assign(document.createElement('p'), { className: 'overlay-hint', textContent: cfg.hint });
+  box.append(layerGroup({ label: cfg.label, checked: false, onMaster: (v) => sites.set(v), body: hint }));
+}
 function buildDatasetControls() {
   const box = $('datasets');
   box.innerHTML = '';
@@ -1063,6 +1073,7 @@ async function start() {
 
   for (const a of AREA_SETS) {
     map.on('click', `fill-${a.id}`, (e) => {
+      if (sites?.hit(e.point)) return;                 // a click on a site belongs to the site's card
       const code = e.features[0]?.properties?.[a.code];
       if (code) { openArea(code); go(code); }
     });
@@ -1070,6 +1081,7 @@ async function start() {
     map.on('mouseleave', `fill-${a.id}`, () => { map.getCanvas().style.cursor = ''; });
   }
   map.on('click', (e) => {
+    if (sites?.hit(e.point)) return;
     if (!map.queryRenderedFeatures(e.point, { layers: FILLS }).length) { closeArea(); go(''); }
   });
 
@@ -1082,13 +1094,14 @@ async function start() {
   for (const cfg of CONFIG.datasets) {
     const ds = cfg.type === 'spaces' ? await Community.createSpaces(cfg, community)
       : cfg.type === 'communities' ? await Community.createCommunities(cfg, community)
-      : cfg.type === 'possession' ? await Community.createPossession(cfg, community) : await loadDataset(cfg);
+      : cfg.type === 'council' ? await Community.createCouncilLayer(cfg, community) : await loadDataset(cfg);
     if (!ds) continue;                         // a dataset that failed to load has said so in the problems list
     state.datasets.push(ds);
     applyData(ds);
   }
   buildDatasetControls();
   buildBiControls();
+  buildOverlayControls();
   $('furniture').addEventListener('click', (e) => {
     if (e.target.closest('[data-clear]')) { state.focus = null; paintMap(); renderLegend(); return; }
     const hit = e.target.closest('[data-key]');
