@@ -52,9 +52,16 @@ export function createSites(map, { maplibregl, esc, problem, cfg }) {
       + row('Address', p.a) + row('Previous use', p.u) + row(p.t === 'brownfield' ? 'Planning' : 'Development', p.d) + row('Owner', p.o)
       + (p.m ? row('Homes allowed', `up to ${p.m}`) : '') + `</div>`;
   }
-  function open(e, p) {
+  // The card opens with one corner pointing at the dot, a fixed distance away, on whichever side has room: below and right of a dot in
+  // the top left of the screen, above and left of one in the bottom right, and so on. `at` is the dot (or the click on an outline).
+  const GAP = 9;
+  const OFFSET = { 'top-left': [GAP, GAP], 'top-right': [-GAP, GAP], 'bottom-left': [GAP, -GAP], 'bottom-right': [-GAP, -GAP] };
+  function open(at, p) {
     popup?.remove();
-    popup = new maplibregl.Popup({ className: 'site-popup', maxWidth: '280px', closeButton: true, focusAfterOpen: false, offset: 12 }).setLngLat(e.lngLat).setHTML(card(p)).addTo(map);
+    const pt = map.project(at), box = map.getCanvas();
+    const anchor = `${pt.y < box.clientHeight / 2 ? 'top' : 'bottom'}-${pt.x < box.clientWidth / 2 ? 'left' : 'right'}`;
+    popup = new maplibregl.Popup({ className: 'site-popup', maxWidth: '280px', closeButton: true, focusAfterOpen: false, anchor, offset: OFFSET })
+      .setLngLat(at).setHTML(card(p)).addTo(map);
   }
 
   async function build() {
@@ -70,7 +77,7 @@ export function createSites(map, { maplibregl, esc, problem, cfg }) {
       map.addLayer({ id: 'site-dots-near', type: 'circle', source: POINTS, minzoom: cfg.outlineZoom, filter: ['all', UNCLUSTERED, ['!', ['has', 'p']]], paint: dot });
       map.addLayer({ id: 'site-hit', type: 'circle', source: POINTS, filter: UNCLUSTERED, paint: { 'circle-radius': cfg.radius + 6, 'circle-color': '#000', 'circle-opacity': 0 } });
       for (const id of ['site-hit', 'site-fill']) {
-        map.on('click', id, (e) => { const f = e.features?.[0]; if (f) open(e, f.properties); });
+        map.on('click', id, (e) => { const f = e.features?.[0]; if (f) open(f.geometry.type === 'Point' ? f.geometry.coordinates : e.lngLat, f.properties); });
         map.on('mouseenter', id, () => { map.getCanvas().style.cursor = 'pointer'; });
         map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
       }
