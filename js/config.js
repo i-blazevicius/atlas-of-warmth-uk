@@ -310,9 +310,10 @@ export default {
   sites: {
     label: 'Vacant and derelict sites',
     points: 'data/sites-points.geojson', outlines: 'data/sites-outlines.geojson',
-    clusterRadius: 20, clusterMaxZoom: 12,   // how close (pixels) dots must be to merge; above this zoom they never merge
+    clusterRadius: 56, clusterMaxZoom: 12,   // how close (pixels) dots must be to merge (bigger than the biggest bubble, so bubbles never overlap); above this zoom they never merge
     outlineZoom: 13,                         // from here the sites that have an outline (Scotland) show it instead of a dot
-    maxZoom: 16, radius: 6, dot: '#f4e9dc', line: '#0d0c0b',
+    maxZoom: 16, radius: 7, dot: '#ffffff', line: '#0d0c0b',
+    bubble: [26, 52],                        // smallest and largest bubble (pixels): the size grows with the count, up to the cap
     hint: 'Each dot is a site on the Scottish Vacant and Derelict Land Register or an English council’s brownfield land register. Numbers are groups of sites: click one to zoom in. Zoomed right in, Scottish sites show their outline. Click a dot for details. England’s registers list previously developed land that councils consider suitable for housing, so some sites are in use or have permission. Wales and Northern Ireland have no equivalent register.',
   },
 

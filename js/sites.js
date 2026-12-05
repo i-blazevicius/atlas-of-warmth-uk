@@ -10,7 +10,9 @@ export function createSites(map, { maplibregl, esc, problem, cfg }) {
   const ids = ['site-fill', 'site-line', 'site-dots-far', 'site-dots-near', 'site-hit'];
   let on = false, ready = null, markers = new Map(), shown = new Map(), popup = null;
 
-  const sizeOf = (n) => `${Math.round(21 + Math.min(40, Math.sqrt(n) * 2.6))}px`;       // the Atlas of Warmth look, with a ceiling for the very big groups
+  // Bubble size grows with the count (square root, so area follows the count) between the smallest and largest size in the config.
+  const [minB, maxB] = cfg.bubble ?? [26, 52];
+  const sizeOf = (n) => `${Math.round(Math.min(maxB, minB + Math.sqrt(n) * 1.6))}px`;
   function updateClusters() {
     if (!on || !map.getSource(POINTS) || !map.isSourceLoaded(POINTS)) return;
     const next = new Map();
@@ -52,7 +54,7 @@ export function createSites(map, { maplibregl, esc, problem, cfg }) {
   }
   function open(e, p) {
     popup?.remove();
-    popup = new maplibregl.Popup({ className: 'site-popup', maxWidth: '280px', closeButton: true, focusAfterOpen: false }).setLngLat(e.lngLat).setHTML(card(p)).addTo(map);
+    popup = new maplibregl.Popup({ className: 'site-popup', maxWidth: '280px', closeButton: true, focusAfterOpen: false, offset: 12 }).setLngLat(e.lngLat).setHTML(card(p)).addTo(map);
   }
 
   async function build() {

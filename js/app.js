@@ -322,7 +322,7 @@ function fillExpression(ds, m) {
 // ── Highlighting a legend class ────────────────────────────
 // Clicking a colour in the legend fades every area not in that class. Each area has one "key" number per measure (a rate's
 // class, a decile, or 3 × third + third for a comparison); the legend rows carry the same numbers.
-const FADE = 0.15;
+const FADE = 0;          // areas outside the highlighted legend class are not drawn at all
 const keyExpression = (ds, m) => {
   if (m.kind === 'bivariate') {
     const third = (x) => ['coalesce', ['feature-state', `${stateKey(x.ds, x.m)}:third`], -100];
@@ -1130,7 +1130,7 @@ start().catch(window.mapFail);
 // The colour an area has on screen, from its feature state (the same rule as the paint expression).
 function featureColour(ds, m, st) {
   const c = rawFeatureColour(ds, m, st);
-  return state.focus && !inFocus(keyOfState(ds, m, st)) ? fadeColour(c) : c;
+  return state.focus && !inFocus(keyOfState(ds, m, st)) ? '#ffffff' : c;     // not drawn on screen; blank on paper
 }
 function rawFeatureColour(ds, m, st) {
   if (m.kind === 'bivariate') {
