@@ -308,10 +308,10 @@ export default {
 
   // Places of the Ordnance Survey source that opened or closed between two releases (js/places.js, tools/build_os_places.py).
   places: {
-    file: 'data/os-places.json', opened: '#2166ac', closed: '#0d0c0b', outline: '#ffffff',
+    file: 'data/os-places.json', unchangedFile: 'data/os-places-unchanged.json', opened: '#2166ac', closed: '#0d0c0b', unchanged: '#a8a49b', outline: '#ffffff',
     clusterRadius: 56, clusterMaxZoom: 12, radius: 6, bubble: [26, 52],
     label: 'Show places on the map',
-    note: 'Each dot is a place that is in one Ordnance Survey release and not the other, with none of the same type within 100 m in the other release. Blue opened, black closed. Unchanged places are not drawn. The counts follow the council figures closely for pubs and libraries and roughly for other types. Northern Ireland is not covered.',
+    note: 'Each dot is a place that is in one Ordnance Survey release and not the other, with none of the same type within 100 m in the other release. Blue opened, black closed, grey unchanged (the larger unchanged file loads only when that box is ticked). The counts follow the council figures closely for pubs and libraries and roughly for other types. Northern Ireland is not covered.',
   },
   // Vacant and derelict sites, drawn as clustered dots like the Atlas of Warmth (js/sites.js, tools/build_empty.py).
   sites: {

@@ -6,6 +6,7 @@ pubs and libraries and to within a few per cent for most other categories, but n
 a place is new to a window (or gone from it) when it is in one release and not the other AND no place of the same category lies within 100 m
 in the other release (about 20% of OS reference numbers change between releases while the place stays, so plain reference numbers overstate churn).
 
+Also data/os-places-unchanged.json (same shape, one bit per window = unchanged in that window).
 Output: { releases, categories, windows, rows }, one row per place (reference number within a category) that opens or closes in at least one window:
 [lon, lat, category index, flags, name]; `flags` holds two bits per window, in the order of `windows` (1 = opened, 2 = closed).
 
@@ -49,6 +50,21 @@ rows = [[round(r.lon, 5), round(r.lat, 5), ci[r.category], flags[(r.ref_no, r.ca
 rows.sort(key=lambda r: (r[2], r[0]))
 json.dump({'releases': releases, 'categories': cats, 'windows': windows, 'rows': rows}, open('data/os-places.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 print(len(rows), 'places that open or close in some window,', os.path.getsize('data/os-places.json') // 1000, 'kB')
+
+# Unchanged places, in a second file that the page fetches only when "unchanged" is ticked: for each window, the places of the later
+# release that did not open (they were in the earlier release, by reference number or within 100 m). One bit per window.
+unch = {}
+for wi, w in enumerate(windows):
+    later = w.split('_')[1]
+    sub = d[d.release == later]
+    for ref, c in zip(sub.ref_no.values, sub.category.values):
+        if not (flags.get((ref, c), 0) >> (2 * wi)) & 1: unch[(ref, c)] = unch.get((ref, c), 0) | (1 << wi)
+every = d.sort_values('release').groupby(['ref_no', 'category'], sort=False).tail(1)
+every = every[[(r, c) in unch for r, c in zip(every.ref_no, every.category)]]
+urows = [[round(r.lon, 5), round(r.lat, 5), ci[r.category], unch[(r.ref_no, r.category)], '' if pd.isna(r['name']) else str(r['name'])[:50]] for _, r in every.iterrows()]
+urows.sort(key=lambda r: (r[2], r[0]))
+json.dump({'windows': windows, 'categories': cats, 'rows': urows}, open('data/os-places-unchanged.json', 'w'), separators=(',', ':'), ensure_ascii=False)
+print(len(urows), 'unchanged places,', os.path.getsize('data/os-places-unchanged.json') // 1000, 'kB')
 
 # Check against the council figures on the map.
 cs = pd.read_csv('data/community-spaces.csv'); cs = cs[cs.layer == 'os']

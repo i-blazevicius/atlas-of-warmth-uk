@@ -328,21 +328,32 @@ export async function createSpaces(cfg, ctx) {
   // Places that opened or closed (Ordnance Survey only): a checkbox under the "Show" box that draws them as dots on the map.
   const pcfg = ctx.placesCfg;
   const placesBox = el('input', { type: 'checkbox', id: 'sp-places' });
-  const placesRow = el('div', { className: 'layer-row sub places-row' }, placesBox,
-    el('label', { htmlFor: 'sp-places', textContent: pcfg?.label ?? 'Show places on the map' }),
-    el('span', { className: 'places-key', title: 'Blue: opened. Black: closed.' }, el('i', { className: 'opened' }), el('i', { className: 'closed' })));
+  const placesRow = el('div', { className: 'layer-row sub places-row' }, placesBox, el('label', { htmlFor: 'sp-places', textContent: pcfg?.label ?? 'Show places on the map' }));
   if (pcfg) placesRow.title = pcfg.note;
+  // Three sets under it (opened, closed, unchanged) that are shown or hidden separately; collapsed and off while the main box is unticked.
+  const kinds = { o: true, c: true, u: false };
+  const kindBoxes = [['o', 'Opened', pcfg?.opened], ['c', 'Closed', pcfg?.closed], ['u', 'Unchanged', pcfg?.unchanged]].map(([k, text, colour]) => {
+    const box = el('input', { type: 'checkbox', id: `sp-places-${k}`, checked: kinds[k], disabled: true });
+    const dot = el('i', { className: 'places-dot' }); dot.style.background = colour ?? '#888';
+    box.addEventListener('change', () => { kinds[k] = box.checked; syncPlaces(); });
+    return el('div', { className: 'layer-row sub places-kind' }, box, dot, el('label', { htmlFor: box.id, textContent: text }));
+  });
+  const kindsBox = el('div', { className: 'places-kinds', hidden: true }, ...kindBoxes);
   // Dots show only while this group is in use (live, or one of the two compared measures) and the box is ticked.
   const syncPlaces = () => {
-    placesRow.hidden = !(pcfg && st.src.places);
+    const avail = !!pcfg && st.src.places;
+    placesRow.hidden = !avail;
+    const live = avail && placesBox.checked;
+    kindsBox.hidden = !live;
+    for (const b of kindBoxes) b.querySelector('input').disabled = !live;
     ctx.places?.update({
-      on: !!pcfg && st.src.places && placesBox.checked && ctx.inUse(ds),
+      on: live && ctx.inUse(ds), kinds: { ...kinds },
       win: st.win.id, from: st.win.fromText, to: st.win.toText, types: wantedTypes(), label: (id) => labelOf.get(id) ?? id,
     });
   };
   ds.syncPlaces = syncPlaces;
   placesBox.addEventListener('change', syncPlaces);
-  controls.append(tabs, el('div', { className: 'dyn-line' }, fieldRow('From', fromSel), fieldRow('to', toSel)), fieldRow('Show', measureSel), placesRow, typeBox);
+  controls.append(tabs, el('div', { className: 'dyn-line' }, fieldRow('From', fromSel), fieldRow('to', toSel)), fieldRow('Show', measureSel), placesRow, kindsBox, typeBox);
   ds.controls = controls;
   ds.onActivate = () => { compute(); ctx.refresh(ds); syncPlaces(); };
   showSource();
