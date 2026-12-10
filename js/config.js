@@ -208,7 +208,7 @@ export default {
       sources: [
         { id: 'cs', label: 'OpenStreetMap', windows: ['2022-2025'],
           note: 'Places mapped by volunteers on OpenStreetMap and checked against Ordnance Survey. Only 2022 to 2025 is shown: over longer periods the count mostly reflects growing map coverage.' },
-        { id: 'os', label: 'Ordnance Survey', defaultWindow: '2018-03_2024-12',
+        { id: 'os', label: 'Ordnance Survey', defaultWindow: '2018-03_2024-12', places: true,
           note: 'Points of interest from Ordnance Survey’s historic releases (March 2015, March 2018, March 2020, March 2022 and December 2024), Great Britain only. A place counts as new or lost only if no point of the same kind lay within 100 m in the other release. Releases are not on 1 January, so windows do not line up exactly with OpenStreetMap’s: read it beside the other sources, not added to them.',
           // Types that cannot be compared from a given start: they are greyed out, left unticked and left out of every figure.
           unavailable: [{
@@ -306,6 +306,13 @@ export default {
     },
   ],
 
+  // Places of the Ordnance Survey source that opened or closed between two releases (js/places.js, tools/build_os_places.py).
+  places: {
+    file: 'data/os-places.json', opened: '#2166ac', closed: '#0d0c0b', outline: '#ffffff',
+    clusterRadius: 56, clusterMaxZoom: 12, radius: 6, bubble: [26, 52],
+    label: 'Show places on the map',
+    note: 'Each dot is a place that is in one Ordnance Survey release and not the other, with none of the same type within 100 m in the other release. Blue opened, black closed. Unchanged places are not drawn. The counts follow the council figures closely for pubs and libraries and roughly for other types. Northern Ireland is not covered.',
+  },
   // Vacant and derelict sites, drawn as clustered dots like the Atlas of Warmth (js/sites.js, tools/build_empty.py).
   sites: {
     label: 'Vacant and derelict sites',

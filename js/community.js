@@ -276,7 +276,7 @@ export async function createSpaces(cfg, ctx) {
   }
 
   // ── Controls ──
-  const refreshNow = () => { compute(); ctx.refresh(ds); };
+  const refreshNow = () => { compute(); ctx.refresh(ds); syncPlaces(); };
   const refresh = debounce(refreshNow);
   const controls = el('div', { className: 'measures dyn-body' });
   const tabs = el('div', { className: 'dyn-tabs', role: 'tablist' });
@@ -309,6 +309,7 @@ export async function createSpaces(cfg, ctx) {
     if (!tickers.has(src.id)) tickers.set(src.id, tickList({ items: src.cats, selected: st.types.get(src.id), idPrefix: `sp-${src.id}`, blocked: () => blockedTypes(src, st.win), why: src.unavailable?.[0]?.short ?? '', onChange: () => { fillMeasures(); refresh(); } }));
     typeBox.replaceChildren(tickers.get(st.src.id).box);
     syncTypes();
+    syncPlaces();
   }
   // The window decides which types can be ticked: called whenever it changes.
   function syncTypes() { tickers.get(st.src.id)?.sync(); }
@@ -324,9 +325,26 @@ export async function createSpaces(cfg, ctx) {
   });
   toSel.addEventListener('change', () => { st.win = st.src.windows_.find((w) => w.from === st.win.from && w.to === Number(toSel.value)); syncTypes(); fillMeasures(); refresh(); });
   measureSel.addEventListener('change', () => { st.measure = measureSel.value; refresh(); });
-  controls.append(tabs, el('div', { className: 'dyn-line' }, fieldRow('From', fromSel), fieldRow('to', toSel)), fieldRow('Show', measureSel), typeBox);
+  // Places that opened or closed (Ordnance Survey only): a checkbox under the "Show" box that draws them as dots on the map.
+  const pcfg = ctx.placesCfg;
+  const placesBox = el('input', { type: 'checkbox', id: 'sp-places' });
+  const placesRow = el('div', { className: 'layer-row sub places-row' }, placesBox,
+    el('label', { htmlFor: 'sp-places', textContent: pcfg?.label ?? 'Show places on the map' }),
+    el('span', { className: 'places-key', title: 'Blue: opened. Black: closed.' }, el('i', { className: 'opened' }), el('i', { className: 'closed' })));
+  if (pcfg) placesRow.title = pcfg.note;
+  // Dots show only while this group is in use (live, or one of the two compared measures) and the box is ticked.
+  const syncPlaces = () => {
+    placesRow.hidden = !(pcfg && st.src.places);
+    ctx.places?.update({
+      on: !!pcfg && st.src.places && placesBox.checked && ctx.inUse(ds),
+      win: st.win.id, from: st.win.fromText, to: st.win.toText, types: wantedTypes(), label: (id) => labelOf.get(id) ?? id,
+    });
+  };
+  ds.syncPlaces = syncPlaces;
+  placesBox.addEventListener('change', syncPlaces);
+  controls.append(tabs, el('div', { className: 'dyn-line' }, fieldRow('From', fromSel), fieldRow('to', toSel)), fieldRow('Show', measureSel), placesRow, typeBox);
   ds.controls = controls;
-  ds.onActivate = () => { compute(); ctx.refresh(ds); };
+  ds.onActivate = () => { compute(); ctx.refresh(ds); syncPlaces(); };
   showSource();
   compute();
 

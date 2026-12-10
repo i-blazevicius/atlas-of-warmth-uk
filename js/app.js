@@ -9,6 +9,8 @@ const { scaleModel, thinLabels } = await import(`./scalebar.js${q}`);
 const { gridLayout } = await import(`./legendgrid.js${q}`);
 const Community = await import(`./community.js${q}`);
 const { createSites } = await import(`./sites.js${q}`);
+const { createPlaces } = await import(`./places.js${q}`);
+let places = null;      // the places that opened or closed (Ordnance Survey), once the map is ready
 let sites = null;       // the vacant and derelict sites layer, once the map is ready
 await import(`./select.js${q}`);
 const core = createCore(CONFIG);
@@ -466,6 +468,7 @@ function setActive(ds, measure) {
   for (const input of document.querySelectorAll('input[data-measure]')) input.checked = input.dataset.ds === ds.id && input.value === measure.id;
   syncModes();
   syncHash();
+  syncOverlays();
   ds.onActivate?.();                      // datasets worked out from the visitor's ticks (js/community.js) compute here
 }
 // Choosing a mode unfolds its group and folds the other modes (folding by hand still works afterwards).
@@ -493,7 +496,10 @@ function refreshDynamic(ds) {
   if (state.active?.dataset === ds) { state.focus = null; paintMap(); renderLegend(); if (state.selected) openArea(state.selected); }
 }
 const NATION_OF = (code) => (code[0] === '9' ? 'N' : code[0]);
-const community = { esc, fmt, loadCSV, problem, state, NATIONS, NO_DATA, textOn, refresh: refreshDynamic };
+// Is this dataset what the map shows now, live or as one of the two compared measures?
+const inUse = (ds) => state.active?.dataset === ds || (!!state.bi && state.active?.dataset === state.bi.ds && (state.bi.a.ds === ds || state.bi.b.ds === ds));
+const syncOverlays = () => { for (const d of state.datasets) d.syncPlaces?.(); };
+const community = { esc, fmt, loadCSV, problem, state, NATIONS, NO_DATA, textOn, refresh: refreshDynamic, inUse, placesCfg: CONFIG.places, places: { update: (a) => places?.update(a) } };
 
 // ── Compare two measures ───────────────────────────────────
 // A virtual dataset whose single measure colours each area by its third on two real measures: `a` across (the
@@ -542,6 +548,7 @@ function showBi() {
   for (const input of document.querySelectorAll('input[data-measure]')) input.checked = false;
   syncModes();
   syncHash();
+  syncOverlays();
 }
 function hideBi() {
   const bi = state.bi, p = bi.prev ?? { dataset: state.datasets[0], measure: state.datasets[0].measures[0] };
@@ -612,6 +619,7 @@ function buildBaseControls() {
 }
 // Layers drawn over the data (below the datasets in the panel): the vacant and derelict sites.
 function buildOverlayControls() {
+  if (CONFIG.places && CONFIG.sites) places = createPlaces(map, { maplibregl, esc, problem }, CONFIG.places, CONFIG.sites);
   const cfg = CONFIG.sites, box = $('overlay-controls');
   if (!cfg || !box) return;
   sites = createSites(map, { maplibregl, esc, problem, cfg });
@@ -1073,7 +1081,7 @@ async function start() {
 
   for (const a of AREA_SETS) {
     map.on('click', `fill-${a.id}`, (e) => {
-      if (sites?.hit(e.point)) return;                 // a click on a site belongs to the site's card
+      if (sites?.hit(e.point) || places?.hit(e.point)) return;                 // a click on a site belongs to the site's card
       const code = e.features[0]?.properties?.[a.code];
       if (code) { openArea(code); go(code); }
     });
@@ -1081,7 +1089,7 @@ async function start() {
     map.on('mouseleave', `fill-${a.id}`, () => { map.getCanvas().style.cursor = ''; });
   }
   map.on('click', (e) => {
-    if (sites?.hit(e.point)) return;
+    if (sites?.hit(e.point) || places?.hit(e.point)) return;
     if (!map.queryRenderedFeatures(e.point, { layers: FILLS }).length) { closeArea(); go(''); }
   });
 

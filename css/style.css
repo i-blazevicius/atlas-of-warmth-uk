@@ -331,3 +331,10 @@ details.panel-section[open] > summary::before { content: '▾'; }
 .site-card b { display: block; padding-right: 14px; font-size: 13px; }
 .site-card p { margin: 2px 0 6px; color: var(--ink-dim); }
 .site-card div span { color: var(--ink-faint); }
+
+/* ── Places that opened or closed (js/places.js): the checkbox under "Show" in Community Spaces ── */
+.places-row[hidden] { display: none; }
+.places-key { display: inline-flex; gap: 3px; margin-left: 6px; }
+.places-key i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #8d8d8d; }
+.places-key .opened { background: #2166ac; }
+.places-key .closed { background: #0d0c0b; }
