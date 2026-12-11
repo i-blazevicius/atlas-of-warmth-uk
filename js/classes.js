@@ -51,14 +51,15 @@ function weights(k, farEndOnly = false) {
 // at the dense end and one huge class at the other. The range is stretched by a power (a square root or so for a skewed measure,
 // nothing for a symmetric one, mirrored for a measure that bunches near its top), set so that the median lies mid-way, and the
 // extreme 0.5% at each end is left out of it.
-const WB = 0.45;           // weight of the range stretch against the rank share
+const WB = 0.8;           // weight of the range stretch against the rank share
+const PMIN = 0.6;          // the most the range is stretched (power; 1 would be none)
 const TOL = 0.25;          // how far (as a share of a class) an edge may move to land on a round number
 function spread(a) {
-  const n = a.length, lo = quantile(a, 0.005), hi = quantile(a, 0.995);
+  const n = a.length, lo = quantile(a, 0.005), hi = quantile(a, 0.9995);
   if (!(hi > lo)) return null;
   const u = (x) => Math.min(1, Math.max(0, (x - lo) / (hi - lo)));
   const med = u(quantile(a, 0.5)), left = med > 0.5, m = left ? 1 - med : med;
-  const p = m > 0 && m < 0.5 ? Math.min(1, Math.max(0.4, Math.log(0.5) / Math.log(m))) : 1;
+  const p = m > 0 && m < 0.5 ? Math.min(1, Math.max(PMIN, Math.log(0.5) / Math.log(m))) : 1;
   return (x) => (left ? 1 - (1 - u(x)) ** p : u(x) ** p);
 }
 // The value at mixed position m (0 to 1): the first value whose mix of rank share and place along the stretched range reaches m.
@@ -72,10 +73,11 @@ function blended(a, m) {
 }
 
 // The roundest number near x that keeps the share of values below it close to `level`.
-function niceEdge(a, x, level, tol, lo, hi) {
+// `reach`, when given, also limits how far (in value) the edge may move from x, so a sparse tail cannot pull an edge a long way.
+function niceEdge(a, x, level, tol, lo, hi, reach = Infinity) {
   for (const s of STEPS) {
     const r = clean(Math.round(x / s) * s);
-    if (r > lo && r <= hi && Math.abs(lowerBound(a, r) / a.length - level) <= tol) return r;
+    if (r > lo && r <= hi && Math.abs(r - x) <= reach && Math.abs(lowerBound(a, r) / a.length - level) <= tol) return r;
   }
   const r = clean(Number(x.toPrecision(3)));
   return r > lo && r <= hi ? r : null;
@@ -103,7 +105,9 @@ function sequentialEdges(a, k, opts = {}) {
     const tol = TOL * Math.min(w[i], w[i + 1]);
     const last = edges.length ? edges.at(-1) : lo0;
     const want = opts.farEndOnly ? quantile(a, cum) : blended(a, cum), level = lowerBound(a, want) / n;
-    let e = niceEdge(a, want, level, tol, last, hi);
+    let e = null;
+    const reach = opts.farEndOnly ? Infinity : 0.2 * Math.max(want - last, 1e-9);
+    for (const m of [1, 2.5, 6, 25]) { e = niceEdge(a, want, level, tol * m, last, hi, reach); if (e != null) break; }       // a rounder number first, a looser fit if none is close enough
     if (e == null) {                                   // ties: take the next different value instead
       let j = lowerBound(a, quantile(a, cum) + 1e-12);
       while (j < n && a[j] <= last) j++;
