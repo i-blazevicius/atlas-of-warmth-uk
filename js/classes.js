@@ -15,7 +15,8 @@ const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const toHex = (a) => '#' + a.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
 // k colours spread evenly along a ramp of anchor colours
 export function ramp(anchors, k) {
-  if (k <= 1) return [anchors[Math.floor(anchors.length / 2)]];
+  if (k < 1) return [];
+  if (k === 1) return [anchors[Math.floor(anchors.length / 2)]];
   return Array.from({ length: k }, (_, i) => {
     const t = i / (k - 1) * (anchors.length - 1), j = Math.min(anchors.length - 2, Math.floor(t)), f = t - j;
     const a = hex(anchors[j]), b = hex(anchors[j + 1]);
@@ -43,6 +44,31 @@ function weights(k, farEndOnly = false) {
   if (!farEndOnly && k >= 6) w[1] = 0.8;
   const s = w.reduce((x, y) => x + y, 0);
   return w.map((x) => x / s);
+}
+
+// Edges follow a mix of two ideas: every class holds a fair share of the areas (quantiles), and every class covers a fair stretch
+// of the value range. Quantiles alone give a skewed measure (most areas under 2%, a few over 70%) many near-identical classes
+// at the dense end and one huge class at the other. The range is stretched by a power (a square root or so for a skewed measure,
+// nothing for a symmetric one, mirrored for a measure that bunches near its top), set so that the median lies mid-way, and the
+// extreme 0.5% at each end is left out of it.
+const WB = 0.45;           // weight of the range stretch against the rank share
+const TOL = 0.25;          // how far (as a share of a class) an edge may move to land on a round number
+function spread(a) {
+  const n = a.length, lo = quantile(a, 0.005), hi = quantile(a, 0.995);
+  if (!(hi > lo)) return null;
+  const u = (x) => Math.min(1, Math.max(0, (x - lo) / (hi - lo)));
+  const med = u(quantile(a, 0.5)), left = med > 0.5, m = left ? 1 - med : med;
+  const p = m > 0 && m < 0.5 ? Math.min(1, Math.max(0.4, Math.log(0.5) / Math.log(m))) : 1;
+  return (x) => (left ? 1 - (1 - u(x)) ** p : u(x) ** p);
+}
+// The value at mixed position m (0 to 1): the first value whose mix of rank share and place along the stretched range reaches m.
+function blended(a, m) {
+  const n = a.length, S = spread(a);
+  if (!S) return quantile(a, m);
+  const F = (j) => (1 - WB) * (j / n) + WB * S(a[j]);
+  let lo = 0, hi = n - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (F(mid) < m) lo = mid + 1; else hi = mid; }
+  return a[lo];
 }
 
 // The roundest number near x that keeps the share of values below it close to `level`.
@@ -74,9 +100,10 @@ function sequentialEdges(a, k, opts = {}) {
   let cum = 0;
   for (let i = 0; i < k - 1; i++) {
     cum += w[i];
-    const tol = 0.4 * Math.min(w[i], w[i + 1]);
+    const tol = TOL * Math.min(w[i], w[i + 1]);
     const last = edges.length ? edges.at(-1) : lo0;
-    let e = niceEdge(a, quantile(a, cum), cum, tol, last, hi);
+    const want = opts.farEndOnly ? quantile(a, cum) : blended(a, cum), level = lowerBound(a, want) / n;
+    let e = niceEdge(a, want, level, tol, last, hi);
     if (e == null) {                                   // ties: take the next different value instead
       let j = lowerBound(a, quantile(a, cum) + 1e-12);
       while (j < n && a[j] <= last) j++;
@@ -154,7 +181,7 @@ function prune(edges, a, keep = []) {
   for (let again = true; again && e.length > 1;) {
     again = false;
     const last = n - lowerBound(a, e.at(-1)), first = lowerBound(a, e[0]);
-    if (last / n < 0.004 && !keep.includes(e.at(-1))) { e.pop(); again = true; }
+    if (last / n < 0.01 && !keep.includes(e.at(-1))) { e.pop(); again = true; }
     else if (first / n < 0.004 && !keep.includes(e[0])) { e.shift(); again = true; }
   }
   return e;

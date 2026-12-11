@@ -264,7 +264,7 @@ export async function createSpaces(cfg, ctx) {
       if (v != null) vals.push(v);
     }
     for (const row of ds.byCode.values()) if (row.council) row['value inh'] = ds.byCode.get(row.council)?.value ?? '';
-    measure.classes = makeClasses(vals, !!def.diverging, def.unit);
+    measure.classes = vals.length >= 60 ? fineClasses(vals, !!def.diverging, def.unit, { max: 8 }) : makeClasses(vals, !!def.diverging, def.unit);
     const n = types.size, off = blockedTypes().size, total = st.src.cats.length - off;
     const subject = n === total ? (off ? 'all comparable types' : 'all types') : `${n} of ${total} ${off ? 'comparable ' : ''}types`;
     measure.label = `${st.src.label} · ${def.label.toLowerCase()}, ${windowText()}`;
